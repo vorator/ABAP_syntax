@@ -51,26 +51,27 @@ cl_demo_output=>write( data = ls_first      name = 'lt_items[ 1 ] (por índice)'
 cl_demo_output=>write( data = lv_price_20   name = 'lt_items[ prod_id = 20 ]-price' ).
 cl_demo_output=>write( data = lv_srv_name   name = 'Leitura por chave secundária (by_cat)' ).
 cl_demo_output=>write( data = lv_err_msg    name = 'Chave inexistente -> Exceção' ).
+cl_demo_output=>display( ).
 
 
 *----------------------------------------------------------------------*
 * 2. Secured Readings: OPTIONAL, DEFAULT, line_exists, line_index, ASSIGN
 *----------------------------------------------------------------------*
-" optional -> returns empty if not found
+" OPTIONAL -> returns empty if not found
 DATA(ls_opt) = VALUE ty_item( lt_items[ prod_id = '999' ] OPTIONAL ).
 
-" default -> returns a template
+" DEFAULT -> returns a template
 DATA(ls_fallback) = VALUE ty_item( prod_id = '0' name = 'Unknown product' price = '0.00' ).
 DATA(ls_def)      = VALUE ty_item( lt_items[ prod_id = '999' ] DEFAULT ls_fallback ).
 
-" buil-in verification functions
-DATA(lv_exists) = xsdbool( line_exists( lt_items[ prod_id = '30' ] ) ). " returns 'X'/' ' (found/~found)
-DATA(lv_idx_30) = line_index( lt_items[ prod_id = '30' ] ).             " returns index of the 1st found
+" buil-in verification functions (xsdbool, line_index)
+DATA(lv_exists) = xsdbool( line_exists( lt_items[ prod_id = '30' ] ) ). " returns: 'X'/' ' (found/~found)
+DATA(lv_idx_30) = line_index( lt_items[ prod_id = '30' ] ).             " returns: 3 (index of 1st match)
 DATA(lv_idx_no) = line_index( lt_items[ prod_id = '999' ] ).            " returns 0 (not found)
 
-" assign w/ table expression (no dump) -> tests sy-subrc / IS ASSIGNED
+" ASSIGN -> w/ table expression (no dump) -> tests sy-subrc / IS ASSIGNED
 ASSIGN lt_items[ prod_id = '999' ] TO FIELD-SYMBOL(<fs_missing>).
-DATA(lv_is_assigned) = xsdbool( <fs_missing> IS ASSIGNED ).
+DATA(lv_is_assigned) = xsdbool( <fs_missing> IS ASSIGNED ).       " returns: true/false
 
 cl_demo_output=>begin_section( '2. Leituras Seguras (sem TRY/CATCH)' ).
 cl_demo_output=>write( data = ls_opt         name = 'VALUE ...( ... OPTIONAL )' ).
@@ -90,14 +91,10 @@ LOOP AT lt_items INTO DATA(ls_copy).
 ENDLOOP.
 
 
-
-
 " ASSIGNING -> direct pointer to memory (no copies)
 LOOP AT lt_items ASSIGNING FIELD-SYMBOL(<fs_item>).
   <fs_item>-price = <fs_item>-price * '1.10'.       " main table direct assignment (+10%)
 ENDLOOP.
-
-
 
 
 " REFERENCE INTO -> saves reference (TYPE REF TO ...)
@@ -117,5 +114,3 @@ cl_demo_output=>begin_section( '3. LOOP: INTO vs ASSIGNING vs REFERENCE INTO' ).
 cl_demo_output=>write( data = lt_items name = 'A) Após LOOP ... INTO (stock intacto!)' ).
 cl_demo_output=>write( data = lt_items name = 'B) Após LOOP ... ASSIGNING (preço +10%)' ).
 cl_demo_output=>write( data = lt_items name = 'C) Após REFERENCE INTO (+5 stock e [VIP])' ).
-
-cl_demo_output=>display( ).
