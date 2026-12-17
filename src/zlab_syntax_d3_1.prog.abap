@@ -79,5 +79,101 @@ cl_demo_output=>begin_section( '1. LOOP AT ... GROUP BY (Chave Composta + GROUP 
 cl_demo_output=>write( data = lt_summary name = 'Totais por Região + Categoria' ).
 
 
+*----------------------------------------------------------------------*
+* 2. GROUP BY ... WITHOUT MEMBERS (only distinct keys and countings)
+*----------------------------------------------------------------------*
+TYPES:
+  BEGIN OF ty_cat_count,
+    category  TYPE c LENGTH 10,
+    orders    TYPE i,
+  END OF ty_cat_count,
 
+  tt_cat_count TYPE STANDARD TABLE OF ty_cat_count WITH EMPTY KEY.
+
+DATA lt_cat_count TYPE tt_cat_count.
+
+LOOP AT lt_sales INTO ls_sale " previously declared on section 1
+  GROUP BY (  category  = ls_sale-category
+              cnt       = GROUP SIZE )
+  ASCENDING
+  WITHOUT MEMBERS             " does not the member data
+  INTO DATA(ls_grp_cat).
+
+  APPEND VALUE #(
+    category  = ls_grp_cat-category
+    orders    = ls_grp_cat-cnt
+  ) TO lt_cat_count.
+ENDLOOP.
+
+cl_demo_output=>begin_section( '2. GROUP BY ... WITHOUT MEMBERS' ).
+cl_demo_output=>write( data = lt_cat_count name = 'Contagem por Categoria (sem alocar membros)' ).
+
+
+*----------------------------------------------------------------------*
+* 3. REDUCE #( INIT ... FOR ... NEXT ... )
+*----------------------------------------------------------------------*
+DATA lv_total_rev TYPE ty_amount.
+
+lv_total_rev = REDUCE #(
+  INIT lv_sum TYPE ty_amount                        " declares & initializes an acumulating variable
+  FOR ls_r IN lt_sales                              " previously declared on section 1
+    WHERE ( region = 'PT' )
+  NEXT lv_sum = lv_sum + ( ls_r-price * ls_r-qty )  " excution on each iteration
+).
+
+DATA(lv_max_pt) = REDUCE ty_amount(
+  INIT lv_max TYPE ty_amount
+  FOR ls_r IN lt_sales
+    WHERE ( region = 'PT' )
+  NEXT lv_max = COND #( WHEN ls_r-price > lv_max THEN ls_r-price ELSE lv_max )
+).
+
+TYPES:
+  BEGIN OF ty_kpi,
+    orders  TYPE i,
+    units   TYPE i,
+    revenue TYPE ty_amount,
+  END OF ty_kpi.
+
+DATA(ls_pt_kpi) = REDUCE ty_kpi(
+  INIT ls_acc TYPE ty_kpi
+  FOR ls_r IN lt_sales
+    WHERE ( region = 'PT' )
+  NEXT  ls_acc-orders   = ls_acc-orders + 1
+        ls_acc-units    = ls_acc-units + ls_r-qty
+        ls_acc-revenue  = ls_acc-revenue + ( ls_r-price * ls_r-qty )
+).
+
+cl_demo_output=>begin_section( '3. REDUCE (Escalar, COND e Estrutura)' ).
+cl_demo_output=>write( data = lv_total_rev name = 'Faturação total (REDUCE #)' ).
+cl_demo_output=>write( data = lv_max_pt    name = 'Preço unitário máximo em PT (REDUCE + COND)' ).
+cl_demo_output=>write( data = ls_pt_kpi    name = 'Múltiplos KPIs numa estrutura' ).
+
+
+*----------------------------------------------------------------------*
+* 4. FOR GROUPS ... IN GROUP + REDUCE (100% Functional Aggregation)
+*----------------------------------------------------------------------*
+DATA(lt_func_summary) = VALUE tt_summary(
+  FOR GROUPS ls_g OF ls_s IN lt_sales
+  GROUP BY  ( region    = ls_s-region
+              category  = ls_s-category
+              cnt       = GROUP SIZE
+              idx       = GROUP INDEX )
+  ASCENDING (
+    group_idx = ls_g-idx
+    region    = ls_g-region
+    category  = ls_g-category
+    orders    = ls_g-cnt
+    total_qty = REDUCE #(
+                  INIT q = 0
+                  FOR ls_m IN GROUP ls_g
+                  NEXT q = q + ls_m-qty )
+    revenue   = REDUCE #(
+                  INIT r TYPE ty_amount
+                  FOR ls_m IN GROUP ls_g
+                  NEXT r = r + ( ls_m-qty * ls_m-price ) ) )
+).
+
+cl_demo_output=>begin_section( '4. FOR GROUPS + REDUCE (Funcional)' ).
+cl_demo_output=>write( data = lt_func_summary name = 'Mesmo resultado da Secção 1 numa única expressão' ).
 cl_demo_output=>display( ).
