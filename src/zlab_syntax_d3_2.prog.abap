@@ -28,7 +28,7 @@ TYPES:
 
   tt_orders TYPE SORTED TABLE OF ty_order
     WITH UNIQUE KEY order_id
-    WITH NON-UNIQUE SORTED KEY by_cust COMPONENTS cust_id,
+    WITH NON-UNIQUE SORTED KEY by_cust COMPONENTS cust_id status,
 
   tt_orders_std TYPE STANDARD TABLE OF ty_order WITH EMPTY KEY,
 
@@ -101,4 +101,29 @@ cl_demo_output=>write( data = lt_cust10_orders  name = 'Customer 10 -> All Order
 cl_demo_output=>write( data = lt_released_items name = 'Customer 10 -> Released Orders -> Items (2 hops)' ).
 cl_demo_output=>write( data = lv_released_total name = 'Customer 10 -> Released Revenue (MESH + REDUCE)' ).
 
+
+*----------------------------------------------------------------------*
+* 3. Reverse Navigation, Inverse Association (\^) and Safe Lookups
+*----------------------------------------------------------------------*
+DATA(ls_item) = ls_mesh-items[ order_id = '5003' item_no = '10' ].
+
+" explicit association (_order) + Inverse association (\^_orders~customers)
+DATA(ls_parent_ord) = ls_mesh-items\_order[ ls_item ].
+" \^ - traverses an existing association backwards without declaring _customer
+DATA(lv_owner_name) = ls_mesh-items\_order[ ls_item ]\^_orders~customers[ ]-name.
+
+" safe check without triggering 'CX_SY_ITAB_LINE_NOT_FOUND'
+DATA(lv_has_cancelled) = xsdbool(
+  line_exists( ls_mesh-customers\_orders[ ls_cust_10 status = 'C' ] )
+).
+
+DATA(ls_cancelled_ord) = VALUE ty_order(
+  ls_mesh-customers\_orders[ ls_cust_10 status = 'C' ] OPTIONAL
+).
+
+cl_demo_output=>begin_section( '2. Reverse Navigation, Inverse (\^) & Safe Lookups' ).
+cl_demo_output=>write( data = ls_parent_ord    name = 'Item 5003/010 -> Parent Order (_order)' ).
+cl_demo_output=>write( data = lv_owner_name    name = 'Item 5003/010 -> Customer Name (\^_orders~customers)' ).
+cl_demo_output=>write( data = lv_has_cancelled name = 'Customer 10 has Cancelled Orders? (line_exists)' ).
+cl_demo_output=>write( data = ls_cancelled_ord name = 'Cancelled Order Lookup (OPTIONAL -> empty)' ).
 cl_demo_output=>display( ).
